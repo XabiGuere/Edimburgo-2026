@@ -2019,7 +2019,7 @@ function openPoi(id,opt){
   const days=DAYS.filter(d=>d.stops.some(s=>s[0]===id)).map(d=>d.lab).join(", ");
   let h=`<p class="story"><b>${esc(p.d)}</b></p>`;
   if(MUST[id]){const inPlan=DAYS.some(d=>d.stops.some(s=>s[0]===id));h+=`<div class="mustbox"><b>★ Imprescindible.</b> ${esc(MUST[id])}${inPlan?"":" <span class=\"muted\">No está en la misión de ningún día: está como plan B o para hacerle hueco si os apetece.</span>"}</div>`}
-  if(id!=="base"&&TTS){const rich=!!AUDIO[id];h+=`<div class="audiobox"><div class="row"><button class="btn pri" id="shAudio">${au.id===id&&au.playing?"Pausar audioguía":"▶ Escuchar audioguía"}</button><span class="muted small">${rich?"Relato completo":"Ficha leída en voz alta"} · ~${audioMin(p)} min</span></div>${rich?`<details><summary>Leer el relato</summary><div class="rel">${esc(AUDIO[id])}</div></details>`:""}</div>`}
+  if(id!=="base"&&TTS){const rich=!!AUDIO[id];h+=`<div class="audiobox"><div class="row"><button class="btn pri" id="shAudio">${au.id===id&&au.playing?"Pausar audioguía":"▶ Escuchar audioguía"}</button><button class="btn sm" id="shVoice">Elegir voz</button><span class="muted small">${rich?"Relato completo":"Ficha leída en voz alta"} · ~${audioMin(p)} min · ${esc(voiceLabel(pickVoice()))}</span></div>${rich?`<details><summary>Leer el relato</summary><div class="rel">${esc(AUDIO[id])}</div></details>`:""}</div>`}
   if(id==="base")h+=baseForm();
   else h+=goBlock(p);
   const H=HOURS[id];
@@ -2033,6 +2033,7 @@ function openPoi(id,opt){
   if(id!=="base")h+=memoryBlock(id);
   $("#shBody").innerHTML=h;if(!opt.keepScroll)$("#shBody").scrollTop=0;
   if(id!=="base")wireMemory(id);
+  const sv=$("#shVoice");if(sv)sv.onclick=openVoices;
   const sa=$("#shAudio");if(sa)sa.onclick=()=>{if(au.id===id&&au.playing)pauseAudio();else if(au.id===id&&au.i<au.chunks.length)resumeAudio();else playAudio(id);sa.textContent=au.playing?"Pausar audioguía":"▶ Escuchar audioguía"};
   if(id==="base")wireBaseForm();else wireGo(p);
   const bd=$("#shDone");if(bd)bd.onclick=()=>{markDone(id,!done);openPoi(id,{keepScroll:true})};
@@ -2393,28 +2394,62 @@ function wireServ(el){el.querySelectorAll("[data-serv]").forEach(b=>b.onclick=()
    AUDIOGUÍA (voz del móvil, funciona sin conexión)
    ===================================================================== */
 const TTS="speechSynthesis" in window;
-let au={id:null,chunks:[],i:0,playing:false,rate:1};
+let au={id:null,chunks:[],i:0,playing:false,rate:S.auRate||0.95,tok:0};
 function audioText(p){if(AUDIO[p.id])return AUDIO[p.id];return [p.d,p.h,...(p.cur||[]).map(c=>"Un dato curioso: "+c),p.tip?"Una pista: "+p.tip:""].filter(Boolean).join("\n\n")}
 const audioMin=p=>Math.max(1,Math.round(audioText(p).split(/\s+/).length/150));
-function esVoice(){const vs=speechSynthesis.getVoices();return vs.find(v=>/^es(-|_)ES/i.test(v.lang))||vs.find(v=>/^es/i.test(v.lang))||null}
-function playAudio(id){if(!TTS){toast("Este navegador no puede leer en voz alta");return}const p=byId[id];speechSynthesis.cancel();
-  const txt=audioText(p).replace(/£/g," libras ");au={id,chunks:txt.split(/(?<=[.!?…])\s+|\n+/).map(s=>s.trim()).filter(Boolean),i:0,playing:true,rate:au.rate||1};speakNext();renderPlayer()}
-function speakNext(){if(!au.playing)return;if(au.i>=au.chunks.length){au.playing=false;au.id=au.id;renderPlayer();return}
-  const u=new SpeechSynthesisUtterance(au.chunks[au.i]);const v=esVoice();if(v)u.voice=v;u.lang=v?v.lang:"es-ES";u.rate=au.rate;
-  u.onend=()=>{if(!au.playing)return;au.i++;renderPlayer();speakNext()};u.onerror=()=>{};speechSynthesis.speak(u)}
-function pauseAudio(){au.playing=false;speechSynthesis.cancel();renderPlayer()}
-function resumeAudio(){if(!au.id)return;au.playing=true;speakNext();renderPlayer()}
-function stopAudio(){au.playing=false;speechSynthesis.cancel();au.id=null;renderPlayer()}
+/* --- elegir la voz más natural disponible --- */
+const GOODV=/natural|neural|premium|enhanced|mejorad|siri|google|online|wavenet|studio/i;
+const BADV=/compact|eloquence|espeak|robot|grandma|grandpa|novelty|bad news|bells|whisper|zarvox|bahh|bubbles|cellos|organ|trinoids|jester|superstar/i;
+function voiceScore(v){if(!/^es/i.test(v.lang))return -99;let s=/^es[-_]ES/i.test(v.lang)?4:2;if(GOODV.test(v.name))s+=6;if(BADV.test(v.name))s-=10;if(v.localService===false)s+=2;if(/M[oó]nica|Jorge|Paulina|Elvira|[AÁ]lvaro|Luc[ií]a|Pablo|Marisol|Helena|Laura/i.test(v.name))s+=2;return s}
+const esVoices=()=>TTS?speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang)).sort((a,b)=>voiceScore(b)-voiceScore(a)):[];
+const voiceFailed=new Set();
+function pickVoice(){const vs=esVoices().filter(v=>!voiceFailed.has(v.name)&&(navigator.onLine||v.localService!==false));if(S.voice){const m=vs.find(v=>v.name===S.voice);if(m)return m}return vs[0]||null}
+const voiceLabel=v=>v?v.name.replace(/\s*\(.*?\)\s*/g," ").replace(/Microsoft |Google /,m=>m).trim():"voz del sistema";
+/* --- preparar el texto para que suene natural --- */
+function speechPrep(t){return t.replace(/£\s?(\d[\d.,]*)/g,"$1 libras").replace(/£/g," libras ").replace(/\bSt\b\.?/g,"Saint").replace(/\bMr\.\s?/g,"Mister ").replace(/\bDr\.\s?/g,"doctor ").replace(/\bkm\b/g,"kilómetros").replace(/\bXP\b/g,"puntos").replace(/&/g," y ").replace(/[«»"“”]/g,"").replace(/\s—\s|\s–\s/g,", ").replace(/…/g,"...")}
+function chunkText(t){const out=[];t.split(/\n\s*\n|\n/).map(p=>p.trim()).filter(Boolean).forEach(par=>{const ss=par.split(/(?<=[.!?:;])\s+/);let cur="";
+  ss.forEach(s=>{if(cur&&(cur+" "+s).length>230){out.push({t:cur,p:180});cur=s}else cur=cur?cur+" "+s:s});if(cur)out.push({t:cur,p:650})});return out}
+function playAudio(id){if(!TTS){toast("Este navegador no puede leer en voz alta");return}const p=byId[id];au.tok++;speechSynthesis.cancel();
+  au={id,chunks:chunkText(speechPrep(audioText(p))),i:0,playing:true,rate:au.rate||0.95,tok:au.tok+1};setTimeout(speakNext,120);renderPlayer()}
+let pauseT=null;
+function speakNext(){clearTimeout(pauseT);if(!au.playing)return;if(au.i>=au.chunks.length){au.playing=false;renderPlayer();return}
+  const tok=au.tok,c=au.chunks[au.i];const u=new SpeechSynthesisUtterance(c.t);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang="es-ES";u.rate=au.rate;u.pitch=1;u.volume=1;
+  u.onend=()=>{if(tok!==au.tok||!au.playing)return;au.i++;renderPlayer();pauseT=setTimeout(speakNext,c.p)};
+  u.onerror=e=>{if(tok!==au.tok||!au.playing)return;if(e.error==="interrupted"||e.error==="canceled")return;if(v){voiceFailed.add(v.name);pauseT=setTimeout(speakNext,100)}};
+  speechSynthesis.speak(u)}
+function pauseAudio(){au.playing=false;au.tok++;clearTimeout(pauseT);speechSynthesis.cancel();renderPlayer()}
+function resumeAudio(){if(!au.id)return;au.playing=true;au.tok++;speakNext();renderPlayer()}
+function stopAudio(){au.playing=false;au.tok++;clearTimeout(pauseT);speechSynthesis.cancel();au.id=null;renderPlayer()}
+/* --- selector de voces --- */
+const VOICE_SAMPLE="Bienvenidos a Edimburgo. Estáis sobre la roca más famosa de Escocia, el tapón de un volcán que se apagó hace millones de años.";
+function sampleVoice(v){au.tok++;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(VOICE_SAMPLE);u.voice=v;u.lang=v.lang;u.rate=au.rate;speechSynthesis.speak(u)}
+function openVoices(){const vs=esVoices(),best=pickVoice();
+  $("#shIc").innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';$("#shIc").style.background="var(--lamp)";
+  $("#shCat").textContent="Audioguía";$("#shTitle").textContent="Elegid la voz";
+  let h=`<p class="story">Cada móvil trae varias voces en español y algunas suenan mucho más naturales que otras. Probadlas y quedaos con la que más os guste. Las marcadas con <b style="color:var(--lamp)">★</b> son las más naturales que he encontrado en este móvil.</p>`;
+  if(!vs.length)h+=`<div class="warn">Este móvil no tiene voces en español instaladas. Mirad abajo cómo añadirlas.</div>`;
+  h+=`<div class="list">${vs.map((v,i)=>`<div class="item" style="cursor:default"><span class="ic" style="background:${voiceScore(v)>=10?"#ffd24a":"var(--panel3)"};color:#111">${voiceScore(v)>=10?"★":"·"}</span><span class="tx"><b>${esc(voiceLabel(v))}</b><small>${esc(v.lang)}${v.localService===false?" · necesita conexión":" · funciona sin conexión"}${best&&best.name===v.name?" · en uso":""}</small></span><span class="row" style="gap:4px"><button class="btn sm" data-vtry="${i}">Probar</button><button class="btn sm ${best&&best.name===v.name?"ok":""}" data-vuse="${i}">${best&&best.name===v.name?"✓":"Usar"}</button></span></div>`).join("")}</div>
+  <div class="row" style="margin:10px 0"><span class="muted small">Velocidad</span><div class="seg" id="vRate">${[0.85,0.95,1.05,1.15].map(r=>`<button data-r="${r}" aria-pressed="${Math.abs(au.rate-r)<0.01}">${String(r).replace(".",",")}×</button>`).join("")}</div>${S.voice?'<button class="btn sm" id="vAuto">Elegir sola</button>':""}</div>
+  <h3>Cómo conseguir una voz más natural</h3>
+  <div class="bsec"><b>iPhone</b>Ajustes → Accesibilidad → Contenido leído → Voces → Español (España). Descargad <strong>Mónica</strong> o <strong>Jorge</strong> en versión <strong>«mejorada»</strong> o <strong>«Premium»</strong> (unos 100–300 MB, con wifi). Luego cerrad y abrid la app y elegidla aquí.</div>
+  <div class="bsec"><b>Android</b>Ajustes → Sistema → Idiomas → Salida de texto a voz → Motor de Google → Instalar datos de voz → Español (España). Descargad la voz de alta calidad. Con conexión, Chrome también ofrece «Google español», que suena muy bien.</div>
+  <p class="muted small">Si elegís una voz que necesita conexión y os quedáis sin datos, la app cambia sola a una que funcione sin conexión.</p>`;
+  $("#shBody").innerHTML=h;$("#shBody").scrollTop=0;
+  document.querySelectorAll("[data-vtry]").forEach(b=>b.onclick=()=>sampleVoice(vs[+b.dataset.vtry]));
+  document.querySelectorAll("[data-vuse]").forEach(b=>b.onclick=()=>{S.voice=vs[+b.dataset.vuse].name;save();openVoices();toast("Voz elegida: "+voiceLabel(vs[+b.dataset.vuse]))});
+  document.querySelectorAll("#vRate [data-r]").forEach(b=>b.onclick=()=>{au.rate=+b.dataset.r;S.auRate=au.rate;save();renderPlayer();openVoices()});
+  const va=$("#vAuto");if(va)va.onclick=()=>{S.voice=null;save();openVoices()};
+  $("#sheet").classList.add("open");$("#scrim").classList.add("on")}
 function renderPlayer(){const pl=$("#player");if(!au.id){pl.hidden=true;return}pl.hidden=false;const p=byId[au.id];
   $("#plName").textContent=p.n;$("#plProg").style.width=(au.chunks.length?au.i/au.chunks.length*100:0)+"%";
   $("#plPlay").innerHTML=au.playing?'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
-  $("#plRate").textContent=au.rate.toFixed(1).replace(".",",")+"×";}
+  $("#plRate").textContent="Voz";}
 $("#plPlay").onclick=()=>au.playing?pauseAudio():(au.i>=au.chunks.length?playAudio(au.id):resumeAudio());
 $("#plStop").onclick=stopAudio;
-$("#plBack").onclick=()=>{au.i=Math.max(0,au.i-2);if(au.playing){speechSynthesis.cancel();au.playing=true;speakNext()}renderPlayer()};
-$("#plRate").onclick=()=>{au.rate=au.rate>=1.2?0.9:+(au.rate+0.15).toFixed(2);if(au.playing){speechSynthesis.cancel();speakNext()}renderPlayer()};
+$("#plBack").onclick=()=>{au.i=Math.max(0,au.i-1);if(au.playing){au.tok++;speechSynthesis.cancel();speakNext()}renderPlayer()};
+$("#plRate").onclick=()=>openVoices();
 $("#plName").onclick=()=>au.id&&openPoi(au.id);
-if(TTS)speechSynthesis.onvoiceschanged=()=>{};
+if(TTS){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{if($("#shTitle").textContent==="Elegid la voz")openVoices()}}
 
 /* =====================================================================
    RECUERDOS: valoración y nota de cada sitio
