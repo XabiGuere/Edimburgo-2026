@@ -1,6 +1,6 @@
 // Funciona sin conexión: guarda la app, el mapa propio, las fuentes y las teselas que ya habéis visto.
-const CACHE = "auldreekie-3";
-const CORE = ["./", "index.html", "manifest.webmanifest", "icon.svg", "datos/mapa.json",
+const CACHE = "auldreekie-4";
+const CORE = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-180.png", "datos/mapa.json",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "tiles").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
