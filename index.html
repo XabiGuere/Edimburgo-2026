@@ -325,6 +325,13 @@ nav.tabbar button[aria-selected="true"] svg{filter:drop-shadow(0 0 6px rgba(242,
 .pin svg{width:16px;height:16px;transform:rotate(45deg);color:#141414}
 .pin .num{position:absolute;top:-9px;right:-9px;transform:rotate(45deg);background:var(--night);color:var(--lamp);border:1px solid var(--lamp);border-radius:9px;font-family:var(--f-mono);font-size:.6rem;padding:0 4px;line-height:15px}
 .pin .bang{position:absolute;bottom:-8px;left:-8px;transform:rotate(45deg);width:16px;height:16px;border-radius:50%;background:var(--lamp);color:var(--lamp-ink);font-weight:700;font-size:.68rem;display:grid;place-items:center;border:2px solid var(--night)}
+.pin .star{position:absolute;top:-10px;left:-10px;transform:rotate(45deg);width:18px;height:18px;display:grid;place-items:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+.pin .star svg{width:18px;height:18px;transform:none;color:#ffd24a}
+.pin.must{width:34px;height:34px;border-color:#ffd24a;box-shadow:0 0 0 2px rgba(255,210,74,.35),0 2px 8px rgba(0,0,0,.6)}
+.starI{color:#ffd24a;font-size:.95em;margin-right:3px}
+.tag.must{background:rgba(255,210,74,.18);color:#ffd24a}
+.mustbox{border:1px solid rgba(255,210,74,.6);background:rgba(255,210,74,.08);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:.9rem}
+.mustbox b{color:#ffd24a}
 .pin.done{filter:saturate(.15) brightness(.6);opacity:.75}
 .pin.done::after{content:"\2713";position:absolute;transform:rotate(45deg);color:#fff;font-size:.7rem;font-weight:700;bottom:-10px;right:-6px;background:var(--moss);border-radius:50%;width:14px;height:14px;display:grid;place-items:center;filter:none}
 .pin.closed{filter:grayscale(1) brightness(.55);opacity:.45}
@@ -672,7 +679,25 @@ const LINES=[
    Paradas «si apetece»: no cuentan para completar el día.
    Momentos: experiencia por disfrutar, no por correr.
    ===================================================================== */
-const OPC=new Set(["arbol","jekyll","writers","corazon","witches","brodie","tanners","vaults","oldcalton","parlamento","circus","auldkirk","leithcentral","museo","kays","larder","seabird"]);
+const OPC=new Set(["arbol","jekyll","writers","corazon","witches","brodie","tanners","vaults","oldcalton","parlamento","circus","auldkirk","leithcentral","kays","larder","seabird"]);
+/* Imprescindibles ★: lo que no hay que perderse en Edimburgo y alrededores (con el motivo) */
+const MUST={
+  castillo:"El símbolo de Escocia: mil años de historia sobre un volcán y las mejores vistas de la ciudad.",
+  stgiles:"El corazón del Royal Mile. Con la Thistle Chapel y su ángel gaitero.",
+  marykings:"La ciudad del siglo XVII que quedó enterrada bajo el ayuntamiento. No hay nada igual.",
+  greyfriars:"El cementerio más famoso de Escocia: Bobby, Voldemort, el poltergeist y los ladrones de cuerpos.",
+  victoria:"La calle más bonita de la ciudad (y la que inspiró el Callejón Diagon).",
+  museo:"Gratis y de los mejores del Reino Unido: Dolly, la guillotina, los ataúdes de Arthur's Seat y la mejor terraza.",
+  holyrood:"El palacio de María Estuardo, donde asesinaron a Rizzio.",
+  arthur:"Un volcán en mitad de la ciudad. La vista más famosa de Edimburgo.",
+  calton:"La postal clásica de Edimburgo, mejor al amanecer o al atardecer.",
+  dean:"Un pueblo de molinos escondido en un valle a 10 minutos de Princes Street.",
+  mercado:"En diciembre es obligatorio: vino caliente, noria y el castillo iluminado de fondo.",
+  sandybells:"La sesión de folk escocés más auténtica de la ciudad, todas las noches y gratis.",
+  botanics:"Christmas at the Botanics: el bosque de luces de Navidad, solo en estas fechas.",
+  tantallon:"Las ruinas de un castillo rojo al borde del acantilado frente a Bass Rock. Lo más espectacular de los alrededores.",
+  queensferry:"Los tres puentes del Forth (uno es Patrimonio de la Humanidad), a 15 minutos en tren."
+};
 const MOMENTOS=[
  ["folk","Escuchad una sesión de folk entera, sin mirar el móvil","Sandy Bell's, Royal Oak o Captain's",45],
  ["chimenea","Un dram o una pinta junto a una chimenea encendida","King's Wark, Sheep Heid, The Bailie…",35],
@@ -1125,7 +1150,7 @@ const DAYS=[
  rain:{t:"Se prevé lluvia casi todo el día. El free tour sale igual, así que llevad chubasquero con capucha (los paraguas no aguantan el viento del Royal Mile). Si llueve fuerte después del tour, comed bajo techo (Mums o Makars) en lugar de en el mercado. Luego id al Museo Nacional (gratis, 13:45–15:00) y dejad el castillo para las 15:00, que tiene muchas salas cubiertas. El Surgeons' Hall y la Scotch Whisky Experience también están a cubierto.",ids:["museo","surgeons","whiskyexp","makars","mums","camara"]}},
 {id:"d2",date:"2026-12-06",lab:"Dom 6",t:"Volcán, palacio y luces de Navidad",
  wx:"Amanecer 8:26 en Calton Hill · día seco",
- intro:"Empezáis con el amanecer en Calton Hill (si queréis, trotando: ruta de 3,5 km en la Guía). Bajáis por el Canongate hasta el palacio, subís al volcán y coméis el asado del domingo en el pub más antiguo de Escocia. Por la tarde descansáis. De noche, paseo por Heriot Row y Circus Lane hasta el bosque de luces de los Botanics y cena en Stockbridge.",
+ intro:"Empezáis con el amanecer en Calton Hill (si queréis, trotando: ruta de 3,5 km en la Guía). Bajáis por el Canongate hasta el palacio, subís al volcán y coméis el asado del domingo en el pub más antiguo de Escocia. A media tarde, Dean Village con la última luz y luego descanso. De noche, paseo por Heriot Row y Circus Lane hasta el bosque de luces de los Botanics y cena en Stockbridge.",
  stops:[
   ["calton","08:00","Amanece a las 8:26. Andando o trotando desde la base","walk"],
   ["oldcalton","08:50","Hume y Lincoln","walk"],
@@ -1134,7 +1159,8 @@ const DAYS=[
   ["holyrood","09:40","Palacio y abadía (unas 1,5 h)","walk"],
   ["arthur","11:30","Subida de 45 min desde el palacio","walk"],
   ["sheepheid","13:15","Bajada de 25 min a Duddingston. Sunday roast (reservad)","walk"],
-  ["base","15:15","Bus 42 (comprobad en la app de Lothian) o taxi. Siesta y ducha","bus"],
+  ["dean","15:20","Taxi o bus hasta el West End. El pueblo de los molinos con la última luz (anochece 15:40)","bus"],
+  ["base","16:00","Siesta y ducha","walk"],
   ["heriotrow","17:15","La farola de «The Lamplighter»","walk"],
   ["circus","17:25","Las caballerizas con luces","walk"],
   ["botanics","17:45","Christmas at the Botanics (entrada con hora)","walk"],
@@ -1229,7 +1255,7 @@ const BADGES=[
  {id:"b12",n:"Leyenda de Auld Reekie",s:"A",d:"Los imprescindibles de los 5 días (lo marcado «si apetece» no cuenta)",test:()=>DAYS.filter(d=>dayPct(d)===100).length,goal:5}
 ];
 /* El nivel máximo se alcanza haciendo los imprescindibles, probando comida y viviendo algunos momentos: no hace falta verlo todo */
-const LEVELS=[[0,"Turista despistado"],[170,"Paseante del Royal Mile"],[400,"Explorador de closes"],[660,"Catador de drams"],[960,"Amigo del folk"],[1290,"Guardián del castillo"],[1650,"Leyenda de Auld Reekie"]];
+const LEVELS=[[0,"Turista despistado"],[180,"Paseante del Royal Mile"],[420,"Explorador de closes"],[700,"Catador de drams"],[1010,"Amigo del folk"],[1370,"Guardián del castillo"],[1750,"Leyenda de Auld Reekie"]];
 
 
 
@@ -1258,6 +1284,7 @@ const WALK=78; /* metros por minuto (4,7 km/h, ritmo de turista) */
 function walkMin(m){return Math.max(1,Math.round(m*1.3/WALK))}
 function fmtMin(t){t=Math.round(t);return t<60?t+" min":Math.floor(t/60)+" h "+(t%60?String(t%60).padStart(2,"0"):"")}
 function svgIc(cat,size){const c=CATS[cat]||CATS.historia;return `<svg viewBox="0 0 24 24" width="${size||18}" height="${size||18}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${c.i}"/></svg>`}
+const STAR='<svg viewBox="0 0 24 24" fill="currentColor" stroke="#2a1a00" stroke-width="1.2"><path d="M12 2.5l2.9 6.2 6.8.7-5.1 4.6 1.5 6.7L12 17.3l-6.1 3.4 1.5-6.7-5.1-4.6 6.8-.7z"/></svg>';
 const IC_WALK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l2-6 3 3v3M7 12l3-4 4 2 3 3M10 8l1 7"/></svg>';
 const IC_BUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 20v-3M16 20v-3"/><circle cx="8" cy="14" r=".8"/><circle cx="16" cy="14" r=".8"/></svg>';
 const IC_TAXI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14v-5l-2-5H7l-2 5zM5 12h14M9 4h6"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg>';
@@ -1367,8 +1394,8 @@ function pinState(p,order,tgt){
   if(S.done[p.id])cls.push("done");
   const st=dayStatus(p,selDate());let bang=false;
   if(st&&st.st==="closed")cls.push("closed");else if(st&&st.st==="outside")bang=true;
-  const z=map.getZoom();
-  if(!inDay&&p.id!=="base"){
+  const z=map.getZoom();const must=!!MUST[p.id];if(must)cls.push("must");
+  if(!inDay&&p.id!=="base"&&!(must&&!S.filter)){
     if(S.filter&&S.filter!==p.c)cls.push("dim");
     else if(!S.showAll&&!S.filter)cls.push("dim");
     else if(z<14)cls.push("dot");else if(z<16)cls.push("side");
@@ -1381,7 +1408,7 @@ function renderMarkers(){
   const tgt=navTargetId();
   P.forEach(p=>{
     const st=pinState(p,order,tgt);const c=CATS[p.c]||CATS.historia;
-    const html=`<div class="pin ${st.cls}" style="background:${c.c}">${svgIc(p.c,16)}${st.inDay&&p.id!=="base"?`<span class="num">${order[p.id]}</span>`:""}${st.bang?'<span class="bang">!</span>':""}</div><span class="plabel ${st.inDay?"d":""}">${esc(p.n.split(" · ")[0].split(" (")[0])}</span>`;
+    const html=`<div class="pin ${st.cls}" style="background:${c.c}">${svgIc(p.c,16)}${st.inDay&&p.id!=="base"?`<span class="num">${order[p.id]}</span>`:""}${st.bang?'<span class="bang">!</span>':""}${MUST[p.id]?`<span class="star">${STAR}</span>`:""}</div><span class="plabel ${st.inDay?"d":""}">${esc(p.n.split(" · ")[0].split(" (")[0])}</span>`;
     const icon=L.divIcon({className:"",html,iconSize:[30,30],iconAnchor:[15,30]});
     if(!markers[p.id]){markers[p.id]=L.marker(p.ll,{icon,riseOnHover:true,keyboard:true,title:p.n}).addTo(map).on("click",()=>openPoi(p.id))}
     else markers[p.id].setIcon(icon);
@@ -1657,6 +1684,7 @@ function openPoi(id,opt){
   $("#shCat").textContent=c.n+(bz?" · "+bz:"")+(p.xp?` · ${p.xp} XP`:"");$("#shTitle").textContent=p.n;
   const days=DAYS.filter(d=>d.stops.some(s=>s[0]===id)).map(d=>d.lab).join(", ");
   let h=`<p class="story"><b>${esc(p.d)}</b></p>`;
+  if(MUST[id]){const inPlan=DAYS.some(d=>d.stops.some(s=>s[0]===id));h+=`<div class="mustbox"><b>★ Imprescindible.</b> ${esc(MUST[id])}${inPlan?"":" <span class=\"muted\">No está en la misión de ningún día: está como plan B o para hacerle hueco si os apetece.</span>"}</div>`}
   if(id==="base")h+=baseForm();
   else h+=goBlock(p);
   const H=HOURS[id];
@@ -1741,7 +1769,7 @@ function render(){document.querySelectorAll(".tabbar button").forEach(b=>b.setAt
   ({mision:tMision,explorar:tExplorar,barrios:tBarrios,maleta:tMaleta,logros:tLogros,guia:tGuia}[S.tab]||tMision)($("#pane"));renderXP();wxPill();headerCtx(true)}
 function refreshAll(){render();renderMarkers();updateNav()}
 function itemHtml(p){const from=me||BASE,m=dist(from,p.ll);const st=dayStatus(p,selDate());const closed=st&&st.st==="closed",outside=st&&st.st==="outside";
-  return `<button class="item ${S.done[p.id]?"done":""} ${closed?"closed":""}" data-poi="${p.id}"><span class="ic" style="background:${(CATS[p.c]||CATS.historia).c}">${svgIc(p.c,18)}${outside?'<span class="bang">!</span>':""}</span><span class="tx"><b>${esc(p.n)}</b><small>${closed?"Cerrado el "+curDay().lab+" · ":outside?"Cerrado, se ve por fuera · ":""}${esc(p.d)}</small></span><span class="ds">${fmtD(m)}<br>${m>2500?"transp.":walkMin(m)+" min"}</span></button>`}
+  return `<button class="item ${S.done[p.id]?"done":""} ${closed?"closed":""}" data-poi="${p.id}"><span class="ic" style="background:${(CATS[p.c]||CATS.historia).c}">${svgIc(p.c,18)}${outside?'<span class="bang">!</span>':""}</span><span class="tx"><b>${MUST[p.id]?'<span class="starI">★</span>':""}${esc(p.n)}</b><small>${closed?"Cerrado el "+curDay().lab+" · ":outside?"Cerrado, se ve por fuera · ":""}${esc(p.d)}</small></span><span class="ds">${fmtD(m)}<br>${m>2500?"transp.":walkMin(m)+" min"}</span></button>`}
 
 /* ---------- Misión ---------- */
 function tMision(el){
@@ -1749,6 +1777,7 @@ function tMision(el){
   let h=`<div class="days">${DAYS.map(x=>`<button aria-pressed="${x.id===d.id}" data-day="${x.id}"><b>${x.lab}</b><small>${x.date===np.date?"hoy · ":""}${dayPct(x)}% hecho</small><span class="pct"><i style="width:${dayPct(x)}%"></i></span></button>`).join("")}</div>`;
   h+=`<div class="dayhead"><div class="info"><div class="eyebrow">Misión del día · ${d.lab} de diciembre</div><h2>${esc(d.t)}</h2><div class="wx">${esc(d.wx)}</div></div><div class="row"><button class="btn pri" id="goFollow">${S.follow&&!NAV?"Parar ruta":"Seguir ruta"}</button><button class="btn" id="goFit">Ver en el mapa</button></div></div>`;
   if(!S.base)h+=`<div class="warn">Aún no habéis fijado vuestra base: las rutas salen del centro. <button class="btn sm pri" id="goBase" style="margin-top:6px">Fijar base</button></div>`;
+  {const mk=Object.keys(MUST),mv=mk.filter(id=>S.done[id]).length,md=mk.filter(id=>d.stops.some(s=>s[0]===id));h+=`<div class="mustbox"><b>★ Imprescindibles:</b> ${mv} de ${mk.length} vistos.${md.length?` Hoy tocan: ${md.map(id=>esc(byId[id].n.split(" (")[0])).join(", ")}.`:""} <button class="btn sm" id="goMust" style="margin-top:6px">Ver los ${mk.length}</button></div>`}
   h+=`<p>${esc(d.intro)}</p><p class="muted small">Sin prisa: es una propuesta, no una carrera. Lo marcado «si apetece» es opcional y no cuenta para completar el día. Dad más valor a quedaros en un pub con folk que a tachar sitios: los «Momentos» de la pestaña Logros dan tanta experiencia como los monumentos.</p>`+wxCard(d);
   const al=dayAlerts(d);al.forEach(a=>h+=`<div class="alert ${a.k}"><b>${a.k==="rain"?"Lluvia":a.k==="wind"?"Viento":a.k==="shut"?"Horarios":"Hielo"}</b><span>${esc(a.t)}</span></div>`);
   h+=`<ol class="tl">`;
@@ -1756,7 +1785,7 @@ function tMision(el){
     const st=dayStatus(p,d.date);const closed=st&&st.st==="closed";
     let leg="";if(i>0){const a=byId[d.stops[i-1][0]].ll,m=dist(a,p.ll);leg=s[3]==="walk"?`${fmtD(m)} · ~${walkMin(m)} min a pie`:s[3]==="tram"?"Tranvía":s[3]==="train"?"Tren":s[3]==="bus"?"Bus o taxi":""}
     const sh=stopHour(s);const nextH=d.stops[i+1]?stopHour(d.stops[i+1]):24;const isNow=isToday&&sh!==null&&nowH>=sh&&nowH<(nextH??24);
-    const sw=stopWx(d,s);let tags="";if(isNow)tags+=`<span class="tag now">ahora</span>`;if(OPC.has(s[0]))tags+=`<span class="tag">si apetece</span>`;if(st)tags+=statusTag(p,d.date).replace(/^<span class="tag open">.*<\/span>$/,"");if(sw&&sw.wet)tags+=`<span class="tag rain">lluvia ${sw.mm.toFixed(1)} mm</span>`;if(sw&&sw.wind)tags+=`<span class="tag wind">rachas ${Math.round(sw.g)} km/h</span>`;
+    const sw=stopWx(d,s);let tags="";if(isNow)tags+=`<span class="tag now">ahora</span>`;if(MUST[s[0]])tags+=`<span class="tag must">★ imprescindible</span>`;if(OPC.has(s[0]))tags+=`<span class="tag">si apetece</span>`;if(st)tags+=statusTag(p,d.date).replace(/^<span class="tag open">.*<\/span>$/,"");if(sw&&sw.wet)tags+=`<span class="tag rain">lluvia ${sw.mm.toFixed(1)} mm</span>`;if(sw&&sw.wind)tags+=`<span class="tag wind">rachas ${Math.round(sw.g)} km/h</span>`;
     h+=`<li class="${done?"done":""} ${nx?"next":""} ${closed?"closed":""} ${isNow?"now":""}"><div class="time">${s[1]}</div><div class="dot"><b>${done?"&#10003;":i+1}</b></div><div class="card" data-poi="${p.id}" tabindex="0"><b>${esc(p.n)}</b>${s[2]?`<p>${esc(s[2])}</p>`:""}${leg?`<div class="mv">${leg}</div>`:""}${tags}</div></li>`});
   h+=`</ol>`;
   if(d.rain){const hot=al.some(a=>a.k==="rain"||a.k==="wind");h+=`<div class="planb ${hot?"hot":""}" id="planb"><div class="eyebrow">${hot?"Recomendado hoy":"Por si acaso"}</div><h3 style="margin-top:2px">Plan B si llueve o sopla fuerte</h3><p class="small">${esc(d.rain.t)}</p>${d.rain.ids.length?`<div class="list">${d.rain.ids.map(id=>itemHtml(byId[id])).join("")}</div>`:""}</div>`}
@@ -1767,14 +1796,15 @@ function tMision(el){
   $("#goFollow").onclick=()=>$("#bRoute").click();
   $("#goFit").onclick=()=>{fitDay();if(innerWidth<900){$("#panel").classList.add("min");setTimeout(()=>map.invalidateSize(),300)}};
   const gb=$("#goBase");if(gb)gb.onclick=()=>openPoi("base");
+  const gm=$("#goMust");if(gm)gm.onclick=()=>{S.qf=["must"];S.filter=null;S.sort="cat";save();setTab("explorar");renderMarkers()};
   const wr=$("#wxRef");if(wr)wr.onclick=()=>{toast("Actualizando previsión…");fetchWx(true).then(()=>{if(!navigator.onLine||!S.wx)toast("Sin conexión: se muestra la última previsión guardada")})};
   const wa=$("#wxAl");if(wa)wa.onclick=()=>{if(S.alerts){S.alerts=false;save();render()}else enableAlerts()};
 }
 
 /* ---------- Explorar ---------- */
 let q="";
-const QF=[["abierto","Abierto ese día"],["gratis","Gratis"],["techo","Bajo techo"],["vistas","Vistas"],["potter","Harry Potter"],["crimen","Crímenes"],["fantasma","Fantasmas"],["whisky","Whisky"],["barato","Barato"],["noche","De noche"],["libros","Libros"],["cine","Cine"],["pendiente","Sin visitar"]];
-function qfTest(p,k){if(k==="abierto"){const st=dayStatus(p,selDate());return !st||st.st==="open"}if(k==="pendiente")return !S.done[p.id];return (p.tags||[]).includes(k)}
+const QF=[["must","★ Imprescindibles"],["abierto","Abierto ese día"],["gratis","Gratis"],["techo","Bajo techo"],["vistas","Vistas"],["potter","Harry Potter"],["crimen","Crímenes"],["fantasma","Fantasmas"],["whisky","Whisky"],["barato","Barato"],["noche","De noche"],["libros","Libros"],["cine","Cine"],["pendiente","Sin visitar"]];
+function qfTest(p,k){if(k==="must")return !!MUST[p.id];if(k==="abierto"){const st=dayStatus(p,selDate());return !st||st.st==="open"}if(k==="pendiente")return !S.done[p.id];return (p.tags||[]).includes(k)}
 function tExplorar(el){
   const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");const ql=norm(q);
   const base=P.filter(p=>p.c!=="base"&&(!ql||norm([p.n,p.d,p.h,(p.cur||[]).join(" "),p.tip,(p.tags||[]).join(" "),p.barrio?byB[p.barrio].n:""].join(" ")).includes(ql))&&S.qf.every(k=>qfTest(p,k)));
