@@ -1639,7 +1639,7 @@ function openLevels(){const l=level();const max=LEVELS[LEVELS.length-1];
   $("#shBody").innerHTML=h;$("#shBody").scrollTop=0;$("#lvGo").onclick=()=>{closeSheet();setTab("logros")};
   $("#sheet").classList.add("open");$("#scrim").classList.add("on")}
 function markDone(id,on){const before=BADGES.filter(b=>b.test()>=b.goal).map(b=>b.id),lv=level().i;
-  if(on)S.done[id]=Date.now();else delete S.done[id];save();const p=byId[id];if(on&&p&&p.xp)toast(`+${p.xp} XP · ${p.n}`);
+  setMark("d",id,on);const p=byId[id];if(on&&p&&p.xp)toast(`+${p.xp} XP · ${p.n}`);
   const nb=BADGES.filter(b=>b.test()>=b.goal).find(b=>!before.includes(b.id));if(nb)setTimeout(()=>toast(`Insignia desbloqueada: ${nb.n}`),1400);
   if(level().i>lv)setTimeout(()=>toast(`Subís de nivel: ${level().n}`),2600);refreshAll()}
 let toastT=null;
@@ -1826,6 +1826,7 @@ function tLogros(el){
   const l=level(),visited=P.filter(p=>S.done[p.id]&&p.c!=="base").length,total=P.length-1;
   let h=`<div class="eyebrow">Nivel ${l.i+1} de ${LEVELS.length}</div><h2>${esc(l.n)}</h2><div class="bar"><i style="width:${l.pct}%"></i></div><p class="muted small" style="margin-top:4px">${l.x} XP${l.next?` · ${l.next[0]-l.x} para «${l.next[1]}»`:" · nivel máximo"} · <button class="btn sm" id="lvOpen">Ver todos los niveles</button></p>`;
   h+=`<div class="stats"><div class="stat"><b>${visited}/${total}</b><small>Lugares</small></div><div class="stat"><b>${Object.keys(S.food).length}/${FOODS.length}</b><small>Sabores</small></div><div class="stat"><b>${trailKm().toFixed(1)}</b><small>km de rastro</small></div></div>`;
+  h+=syncCard()+`<div id="confirm"></div>`;
   h+=`<h3>Insignias</h3><div class="badges">`;
   BADGES.forEach(b=>{const v=Math.min(b.goal,b.test()),got=v>=b.goal;h+=`<div class="badge ${got?"got":""}"><div class="seal">${b.s}</div><b>${b.n}</b><small>${b.d}</small><div class="bar"><i style="width:${v/b.goal*100}%"></i></div><small class="mono">${v}/${b.goal}${got?" · +50 XP":""}</small></div>`});
   h+=`</div><h3>Momentos</h3><p class="muted small">Experiencia por disfrutar sin prisa. Marcadlos cuando los viváis.</p><div class="checks">`;
@@ -1837,27 +1838,29 @@ function tLogros(el){
   h+=`</div><h3>Checklist por día</h3>`;
   DAYS.forEach(d=>{h+=`<details class="packg"><summary><b>${d.lab} · ${esc(d.t)}</b><span class="mono">${dayPct(d)}%</span></summary><div class="checks">`;const seen={};d.stops.forEach(s=>{if(s[0]==="base"||seen[s[0]])return;seen[s[0]]=1;const p=byId[s[0]];h+=`<label class="check ${S.done[p.id]?"on":""}" for="c_${d.id}_${p.id}"><input type="checkbox" id="c_${d.id}_${p.id}" data-done="${p.id}" ${S.done[p.id]?"checked":""}><span>${esc(p.n)}</span><span class="xpv">+${p.xp}</span></label>`});h+=`</div></details>`});
   /* diario */
-  const items=[];for(const id in S.done){const p=byId[id];if(p)items.push({t:S.done[id],n:p.n})}for(const f of FOODS)if(S.food[f[0]])items.push({t:S.food[f[0]],n:"Probado: "+f[1]});for(const r of RUNS)if(S.runs[r.id])items.push({t:S.runs[r.id],n:"Trotado: "+r.n});for(const m of MOMENTOS)if(S.mom[m[0]])items.push({t:S.mom[m[0]],n:"Momento: "+m[1]});items.sort((a,b)=>b.t-a.t);
+  const who=k=>{const e=S.lww[k];return S.trip&&e?" · "+peerName(e.by):""};
+  const items=[];for(const id in S.done){const p=byId[id];if(p)items.push({t:S.done[id],n:p.n+who("d:"+id)})}for(const f of FOODS)if(S.food[f[0]])items.push({t:S.food[f[0]],n:"Probado: "+f[1]+who("f:"+f[0])});for(const r of RUNS)if(S.runs[r.id])items.push({t:S.runs[r.id],n:"Trotado: "+r.n+who("r:"+r.id)});for(const m of MOMENTOS)if(S.mom[m[0]])items.push({t:S.mom[m[0]],n:"Momento: "+m[1]+who("m:"+m[0])});items.sort((a,b)=>b.t-a.t);
   const byDay={};S.trail.forEach(t=>{const k=new Date(t[2]).toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});(byDay[k]=byDay[k]||[]).push(t)});
   h+=`<h3>Diario y rastro de migas</h3><div class="row"><button class="btn ${S.trailOn?"ok":""}" id="dTrail">${S.trailOn?"Rastro activo · pausar":"Activar rastro de migas"}</button><button class="btn" id="dShow">Ver rastro en el mapa</button></div>`;
   const ks=Object.keys(byDay);if(ks.length){h+=`<div class="tbl"><table><tr><th>Día</th><th>Puntos</th><th>Distancia</th></tr>`;ks.forEach(k=>{const a=byDay[k];let m=0;for(let i=1;i<a.length;i++)if(a[i][2]-a[i-1][2]<30*60000)m+=dist(a[i-1],a[i]);h+=`<tr><td>${k}</td><td class="mono">${a.length}</td><td class="mono">${fmtD(m)}</td></tr>`});h+=`</table></div>`}else h+=`<p class="muted small">Aún no hay rastro. Activadlo al salir de la base.</p>`;
   if(items.length)h+=`<div class="checks">`+items.slice(0,40).map(i=>`<div class="check" style="grid-template-columns:84px 1fr"><span class="mono muted" style="font-size:.72rem">${new Date(i.t).toLocaleString("es-ES",{weekday:"short",hour:"2-digit",minute:"2-digit"})}</span><span>${esc(i.n)}</span></div>`).join("")+`</div>`;
-  h+=`<h3>Juntar el progreso de los dos móviles</h3><p class="muted small">Copiad el código en un móvil y pegadlo en el otro. El rastro y la maleta no se copian.</p><textarea id="code" class="search" rows="3" aria-label="Código de progreso"></textarea><div class="row" style="margin-top:6px"><button class="btn" id="cCopy">Copiar mi código</button><button class="btn pri" id="cMerge">Juntar código pegado</button></div>`;
-  h+=`<h3>Zona peligrosa</h3><div class="row"><button class="btn sm" id="dClear">Borrar rastro</button><button class="btn sm" id="dReset">Reiniciar progreso</button></div><div id="confirm"></div>`;
+  h+=`<details class="packg"><summary><b>Plan B sin internet: pasar el progreso con un texto</b></summary><div style="padding:8px"><p class="muted small">Solo si el viaje compartido no funciona: copiad el texto en un móvil y pegadlo en el otro.</p><textarea id="code" class="search" rows="3" aria-label="Código de progreso"></textarea><div class="row" style="margin-top:6px"><button class="btn sm" id="cCopy">Copiar mi texto</button><button class="btn sm pri" id="cMerge">Juntar texto pegado</button></div></div></details>`;
+  h+=`<h3>Zona peligrosa</h3><div class="row"><button class="btn sm" id="dClear">Borrar rastro</button><button class="btn sm" id="dReset">Reiniciar progreso</button></div><div id="confirm2"></div>`;
   el.innerHTML=h;
   const re=()=>{const st=el.scrollTop;tLogros(el);el.scrollTop=st;renderXP()};
-  el.querySelectorAll("[data-food]").forEach(c=>c.onchange=()=>{const k=c.dataset.food;const f=FOODS.find(x=>x[0]===k);if(c.checked){S.food[k]=Date.now();toast(`+${f[3]} XP · ${f[1]}`)}else delete S.food[k];save();re()});
-  el.querySelectorAll("[data-run]").forEach(c=>c.onchange=()=>{const k=c.dataset.run;if(c.checked){S.runs[k]=Date.now();toast("+60 XP · trote completado")}else delete S.runs[k];save();re()});
-  el.querySelectorAll("[data-mom]").forEach(c=>c.onchange=()=>{const k=c.dataset.mom;const m=MOMENTOS.find(x=>x[0]===k);if(c.checked){S.mom[k]=Date.now();toast(`+${m[3]} XP · ${m[1]}`)}else delete S.mom[k];save();re()});
+  el.querySelectorAll("[data-food]").forEach(c=>c.onchange=()=>{const k=c.dataset.food;const f=FOODS.find(x=>x[0]===k);setMark("f",k,c.checked);if(c.checked)toast(`+${f[3]} XP · ${f[1]}`);re()});
+  el.querySelectorAll("[data-run]").forEach(c=>c.onchange=()=>{const k=c.dataset.run;setMark("r",k,c.checked);if(c.checked)toast("+60 XP · trote completado");re()});
+  el.querySelectorAll("[data-mom]").forEach(c=>c.onchange=()=>{const k=c.dataset.mom;const m=MOMENTOS.find(x=>x[0]===k);setMark("m",k,c.checked);if(c.checked)toast(`+${m[3]} XP · ${m[1]}`);re()});
+  wireSync();
   $("#lvOpen").onclick=openLevels;
   el.querySelectorAll("[data-done]").forEach(c=>c.onchange=()=>{const st=el.scrollTop;markDone(c.dataset.done,c.checked);el.scrollTop=st});
   $("#dTrail").onclick=()=>$("#bTrail").click();
   $("#dShow").onclick=()=>{if(S.trail.length>1)map.fitBounds(L.latLngBounds(S.trail.map(t=>[t[0],t[1]])),{padding:[30,30]});else toast("Aún no hay rastro")};
   $("#cCopy").onclick=()=>{const code=btoa(unescape(encodeURIComponent(JSON.stringify({d:S.done,f:S.food,r:S.runs,m:S.mom}))));$("#code").value=code;try{navigator.clipboard.writeText(code).then(()=>toast("Código copiado"),()=>{$("#code").select();toast("Seleccionado: copiadlo a mano")})}catch(e){$("#code").select()}};
-  $("#cMerge").onclick=()=>{try{const o=JSON.parse(decodeURIComponent(escape(atob($("#code").value.trim()))));Object.assign(S.done,o.d||{});Object.assign(S.food,o.f||{});Object.assign(S.runs,o.r||{});Object.assign(S.mom,o.m||{});save();refreshAll();toast("Progreso juntado")}catch(e){toast("Código no válido: copiadlo entero")}};
-  const ask=(msg,fn)=>{$("#confirm").innerHTML=`<div class="warn">${msg} <div class="row" style="margin-top:6px"><button class="btn sm" id="cNo">Cancelar</button><button class="btn sm pri" id="cYes">Sí, borrar</button></div></div>`;$("#cNo").onclick=()=>$("#confirm").innerHTML="";$("#cYes").onclick=fn};
-  $("#dClear").onclick=()=>ask("¿Borrar todo el rastro GPS? No se puede deshacer.",()=>{S.trail=[];save();drawTrail();re()});
-  $("#dReset").onclick=()=>ask("¿Borrar visitas, sabores, trotes e insignias? No se puede deshacer.",()=>{S.done={};S.food={};S.runs={};S.mom={};save();refreshAll()});
+  $("#cMerge").onclick=()=>{try{const o=JSON.parse(decodeURIComponent(escape(atob($("#code").value.trim()))));Object.assign(S.done,o.d||{});Object.assign(S.food,o.f||{});Object.assign(S.runs,o.r||{});Object.assign(S.mom,o.m||{});migrateLww();save();pushSoon();refreshAll();toast("Progreso juntado")}catch(e){toast("Código no válido: copiadlo entero")}};
+  const ask=(msg,fn)=>{$("#confirm2").innerHTML=`<div class="warn">${msg} <div class="row" style="margin-top:6px"><button class="btn sm" id="cNo">Cancelar</button><button class="btn sm pri" id="cYes">Sí, borrar</button></div></div>`;$("#cNo").onclick=()=>$("#confirm2").innerHTML="";$("#cYes").onclick=fn};
+  $("#dClear").onclick=()=>ask("¿Borrar todo el rastro GPS de este móvil? No se puede deshacer.",()=>{S.trail=[];save();drawTrail();re()});
+  $("#dReset").onclick=()=>ask(`¿Borrar visitas, sabores, trotes y momentos?${S.trip?" Con el viaje compartido se borran también en el otro móvil.":""} No se puede deshacer.`,()=>{const b=BOX();for(const k in b)for(const id of Object.keys(b[k]))setMark(k,id,false);refreshAll()});
 }
 
 /* ---------- Guía ---------- */
@@ -1902,6 +1905,74 @@ function tGuia(el){
 }
 
 /* =====================================================================
+   VIAJE COMPARTIDO (sincroniza las marcas entre móviles vía ntfy.sh)
+   Cada marca es un registro «el último cambio gana»: lo que hace uno se
+   marca en los dos y lo que hacen los dos cuenta una sola vez.
+   ===================================================================== */
+const T0=Date.UTC(2026,10,1);
+if(!S.dev){S.dev=Math.random().toString(36).slice(2,6);save()}
+S.lww=S.lww||{};S.peers=S.peers||{};
+const BOX=()=>({d:S.done,f:S.food,r:S.runs,m:S.mom});
+const roundT=t=>T0+Math.round((t-T0)/60000)*60000;
+function migrateLww(){let n=0;const b=BOX();for(const k in b)for(const id in b[k]){const key=k+":"+id;if(!S.lww[key]){S.lww[key]={v:1,t:roundT(b[k][id]),by:S.dev};n++}}if(n)save();return n}
+function setMark(kind,id,on){const box=BOX()[kind];if(on)box[id]=Date.now();else delete box[id];S.lww[kind+":"+id]={v:on?1:0,t:roundT(Date.now()),by:S.dev};save();pushSoon()}
+const enc=()=>Object.entries(S.lww).map(([k,e])=>k+"~"+e.v+"~"+Math.round((e.t-T0)/60000).toString(36)+"~"+e.by).join(",");
+const dec=s=>{const o={};(s||"").split(",").forEach(x=>{const p=x.split("~");if(p.length<4)return;o[p[0]]={v:+p[1],t:T0+parseInt(p[2],36)*60000,by:p[3]}});return o};
+const newer=(a,b)=>!b||a.t>b.t||(a.t===b.t&&a.v>b.v);
+const peerName=by=>by===S.dev?(S.me||"Tú"):(S.peers[by]?.n||"Tu compañero/a");
+function labelOf(k){const [kind,id]=[k.slice(0,1),k.slice(2)];if(kind==="d")return byId[id]?.n;if(kind==="f")return FOODS.find(f=>f[0]===id)?.[1];if(kind==="m")return MOMENTOS.find(m=>m[0]===id)?.[1];if(kind==="r")return RUNS.find(r=>r.id===id)?.n}
+function applyRemote(map){
+  const got=[];let more=false;const b=BOX();
+  for(const k in map){const r=map[k];if(newer(r,S.lww[k])){S.lww[k]=r;const box=b[k.slice(0,1)];if(!box)continue;const id=k.slice(2);if(r.v){if(!box[id])got.push(k);box[id]=box[id]||r.t}else delete box[id]}}
+  for(const k in S.lww)if(newer(S.lww[k],map[k]))more=true;
+  if(got.length){save();refreshAll();const g=got.filter(k=>labelOf(k)).slice(0,2).map(k=>labelOf(k));if(g.length)toast(`${peerName(map[got[0]].by)} ha marcado: ${g.join(" y ")}${got.length>2?` y ${got.length-2} más`:""}`)}
+  else if(Object.keys(map).length)save();
+  if(more)pushSoon();
+}
+let es=null,pushT=null,syncState="off";
+const topic=()=>"auldreekie-"+S.trip;
+const syncOK=()=>/github\.io$|localhost$|^127\.0\.0\.1$/.test(location.hostname);
+function pushSoon(){if(!S.trip)return;clearTimeout(pushT);pushT=setTimeout(push,2500)}
+async function push(){if(!S.trip||!syncOK())return;if(!navigator.onLine){syncState="pend";return}
+  const body=JSON.stringify({a:"ar1",dev:S.dev,n:S.me||"",e:enc()});
+  try{const r=await fetch("https://ntfy.sh/"+topic(),{method:"POST",body});if(!r.ok)throw 0;S.lastPush=Date.now();save();if(S.tab==="logros")updSync()}catch(e){syncState="pend";setTimeout(pushSoon,30000)}}
+function listen(){if(es){es.close();es=null}if(!S.trip||!syncOK())return;
+  try{es=new EventSource(`https://ntfy.sh/${topic()}/sse?since=${S.syncSince||"12h"}`)}catch(e){return}
+  es.onopen=()=>{syncState="on";updSync();pushSoon()};
+  es.onerror=()=>{syncState=navigator.onLine?"retry":"pend";updSync()};
+  es.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}if(m.event!=="message")return;S.syncSince=m.id;let p;try{p=JSON.parse(m.message)}catch(e){return}
+    if(p.a!=="ar1"||p.dev===S.dev)return;S.peers[p.dev]={n:p.n||"",t:m.time*1000};applyRemote(dec(p.e));updSync()}}
+function newCode(){const a=new Uint8Array(8);crypto.getRandomValues(a);const s=[...a].map(x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join("");return s.slice(0,4)+"-"+s.slice(4)}
+function joinTrip(code){code=String(code||"").trim().toLowerCase().replace(/[^a-z0-9-]/g,"");if(code.replace(/-/g,"").length<8){toast("Código no válido: son 8 letras y números");return}
+  S.trip=code;S.syncSince=null;save();migrateLww();listen();pushSoon();toast("Viaje compartido activado");if(S.tab==="logros")render()}
+function leaveTrip(){S.trip=null;S.syncSince=null;save();if(es){es.close();es=null}syncState="off";render()}
+const shareLink=()=>GH_URL+"#viaje-"+S.trip;
+function updSync(){const el=document.getElementById("syncStat");if(!el)return;const st={on:["Conectado","y"],retry:["Reconectando…",""],pend:["Sin conexión: se enviará al volver",""],off:["Desconectado",""]}[syncState]||["…",""];
+  const peers=Object.entries(S.peers);el.innerHTML=`<div class="okline"><i class="${st[1]}"></i>${st[0]}${S.lastPush?` · último envío ${new Date(S.lastPush).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}`:""}</div>`+(peers.length?peers.map(([d,p])=>`<div class="okline"><i class="y"></i>${esc(p.n||"Otro móvil")} · visto ${new Date(p.t).toLocaleString("es-ES",{weekday:"short",hour:"2-digit",minute:"2-digit"})}</div>`).join(""):`<div class="okline"><i></i>Esperando al otro móvil…</div>`)}
+function syncCard(){
+  if(!syncOK())return `<h3>Viaje compartido</h3><div class="note">Para conectar los dos móviles usad la versión de GitHub: <a href="${GH_URL}" target="_blank" rel="noopener">${GH_URL}</a></div>`;
+  let h=`<h3>Viaje compartido</h3>`;
+  if(!S.trip){h+=`<p class="small">Conectad los dos móviles: lo que marque cualquiera (sitios, sabores, momentos y trotes) aparece en los dos, y lo que hagáis juntos cuenta una sola vez.</p>
+    <input class="search" id="syncName" placeholder="Vuestro nombre en este móvil (p. ej. Xabi)" value="${esc(S.me||"")}" aria-label="Nombre en este móvil">
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="syncNew">Crear viaje compartido</button></div>
+    <div class="row" style="margin-top:8px"><input class="search" id="syncCode" placeholder="…o pegad el código del otro móvil" style="flex:1 1 180px" aria-label="Código del viaje"><button class="btn" id="syncJoin">Unirme</button></div>
+    <p class="muted small" style="margin-top:6px">Se envía a ntfy.sh (servicio público y gratuito, sin cuentas) solo la lista de lo marcado y vuestro nombre, bajo un código secreto. No se envía la base ni el rastro GPS. Sin conexión se guarda y se envía al volver.</p>`}
+  else h+=`<div class="note"><div class="eyebrow">Código del viaje</div><div class="mono" style="font-size:1.3rem;color:var(--lamp);margin:2px 0 6px">${esc(S.trip)}</div>
+    <div class="row"><button class="btn sm pri" id="syncShare">Enviar enlace al otro móvil</button><button class="btn sm" id="syncCopy">Copiar código</button></div>
+    <div id="syncStat" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><input class="search" id="syncName" placeholder="Vuestro nombre en este móvil" value="${esc(S.me||"")}" style="flex:1 1 160px;padding:7px 10px" aria-label="Nombre en este móvil"><button class="btn sm" id="syncSaveName">Guardar nombre</button><button class="btn sm" id="syncLeave">Salir del viaje</button></div></div>`;
+  return h}
+function wireSync(){
+  const nm=()=>{const v=$("#syncName")?.value.trim();if(v!==undefined){S.me=v;save()}};
+  const n=$("#syncNew");if(n)n.onclick=()=>{nm();joinTrip(newCode())};
+  const j=$("#syncJoin");if(j)j.onclick=()=>{nm();joinTrip($("#syncCode").value)};
+  const sh=$("#syncShare");if(sh)sh.onclick=async()=>{const url=shareLink();try{if(navigator.share){await navigator.share({title:"Misión Auld Reekie",text:"Únete a nuestro viaje en la app",url});return}}catch(e){}try{await navigator.clipboard.writeText(url);toast("Enlace copiado: mandadlo por WhatsApp")}catch(e){toast(url)}};
+  const cp=$("#syncCopy");if(cp)cp.onclick=()=>{try{navigator.clipboard.writeText(S.trip).then(()=>toast("Código copiado"),()=>toast(S.trip))}catch(e){toast(S.trip)}};
+  const sv=$("#syncSaveName");if(sv)sv.onclick=()=>{nm();pushSoon();toast("Nombre guardado")};
+  const lv=$("#syncLeave");if(lv)lv.onclick=()=>{$("#confirm").innerHTML=`<div class="warn">¿Salir del viaje compartido? Lo marcado se queda en este móvil, pero dejará de sincronizarse. <div class="row" style="margin-top:6px"><button class="btn sm" id="cNo">Cancelar</button><button class="btn sm pri" id="cYes">Salir</button></div></div>`;$("#cNo").onclick=()=>$("#confirm").innerHTML="";$("#cYes").onclick=leaveTrip;$("#confirm").scrollIntoView({behavior:"smooth"})};
+  updSync()}
+
+/* =====================================================================
    CABECERA: dónde estáis (GPS) o qué toca hoy
    ===================================================================== */
 function streetAt(ll){if(!MAPA||!buildGraph())return null;const k=snap(ll);if(k<0)return null;if(dist(ll,[G.lat[k],G.lng[k]])>60)return null;
@@ -1925,6 +1996,10 @@ setLayer(S.layer);renderDayLine();renderMarkers();render();updateNav();netPill()
 setTimeout(()=>{map.invalidateSize();fitDay()},200);
 loadMapa().then(()=>{if(S.tab==="guia")render()});
 checkWxNow();fetchWx(false);
+migrateLww();listen();
+{const m=/^#viaje-([a-z0-9-]{8,12})$/.exec(location.hash);if(m){history.replaceState(null,"",location.pathname);if(S.trip!==m[1])setTimeout(()=>toast("Os han invitado a un viaje compartido","Unirme",()=>{joinTrip(m[1]);setTab("logros")}),800)}}
+addEventListener("online",()=>{if(S.trip){listen();pushSoon()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.trip){if(!es||es.readyState===2)listen();pushSoon()}});
 setInterval(()=>{fetchWx(false);checkWxNow();wxPill();if(S.tab==="mision")render()},10*60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){fetchWx(false);checkWxNow()}});
 addEventListener("resize",()=>map.invalidateSize());
