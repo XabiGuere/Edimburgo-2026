@@ -59,7 +59,7 @@ body.propio .leaflet-tile-pane{display:none}
 /* ---------- Estructura ---------- */
 #app{height:100%;display:grid;grid-template-rows:auto 1fr auto auto;grid-template-columns:100%}
 header.top{display:flex;align-items:center;gap:10px;padding-block:7px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));background:var(--panel);border-bottom:1px solid var(--line);z-index:20;position:relative}
-.brand{display:flex;flex-direction:column;min-width:0;flex:1}
+.brand{display:flex;flex-direction:column;min-width:0;flex:1;background:none;border:0;padding:0;text-align:left;cursor:pointer}
 .brand small{color:var(--muted);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;line-height:1}
 .brand h1{font-family:var(--f-display);font-weight:400;font-size:1.3rem;margin:0;line-height:1.1;color:var(--lamp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pills{display:flex;gap:6px;align-items:center;flex:none}
@@ -344,6 +344,14 @@ nav.tabbar button[aria-selected="true"] svg{filter:drop-shadow(0 0 6px rgba(242,
 .slbl{font-size:10px;color:rgba(236,230,217,.6);white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none;transform:translate(-50%,-50%);display:none}
 .zs .slbl{display:block}
 .blbl{font-family:var(--f-display);font-size:14px;white-space:nowrap;text-shadow:0 0 4px #000,0 0 4px #000;pointer-events:none;transform:translate(-50%,-50%);letter-spacing:.05em}
+/* mapa de día: texto oscuro con halo blanco */
+body.dia .blbl{font-family:var(--f-body);font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#1d2b2f!important;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff,0 0 8px #fff;border-bottom:3px solid var(--bc,transparent);padding-bottom:1px}
+body.dia .plabel{color:#14201f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
+body.dia .stoplbl{color:#14201f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
+body.dia .lbl{color:rgba(20,40,45,.55);text-shadow:0 0 3px #fff}
+/* los nombres de calle propios solo cuando no hay mapa en línea */
+.slbl{visibility:hidden}
+body.propio .slbl,body.notiles .slbl{visibility:visible}
 .stoplbl{font-size:10px;font-weight:700;white-space:nowrap;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none;transform:translate(8px,-50%)}
 
 @media (min-width:900px){
@@ -361,7 +369,7 @@ nav.tabbar button[aria-selected="true"] svg{filter:drop-shadow(0 0 6px rgba(242,
 
 <div id="app">
   <header class="top">
-    <div class="brand"><small>Misión · Edimburgo 4–8 dic</small><h1>Auld Reekie</h1></div>
+    <button class="brand" id="brand" title="Dónde estáis o qué toca hoy"><small id="brandSub">Misión del día</small><h1 id="brandTitle">Edimburgo</h1></button>
     <div class="pills">
       <span class="pill" id="netPill" title="Conexión"><i></i><span>En línea</span></span>
       <span class="pill wxp" id="wxPill" title="El tiempo ahora"></span>
@@ -1333,17 +1341,19 @@ map.on("zoomend",zoomStyle);
 /* teselas OSM (en línea) */
 const osm=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19});
 let tilesOK=false,tileErr=0;
-osm.on("tileload",()=>{if(!tilesOK){tilesOK=true;updMapNote()}});
+document.body.classList.add("notiles");
+osm.on("tileload",()=>{if(!tilesOK){tilesOK=true;document.body.classList.remove("notiles");updMapNote()}});
 osm.on("tileerror",()=>{tileErr++;if(tileErr===4)updMapNote()});
 osm.addTo(map);
-function setLayer(name){S.layer=name;save();document.body.classList.toggle("dia",name==="dia");document.body.classList.toggle("propio",name==="propio");document.querySelectorAll("#segLayer button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===name));updMapNote()}
+function setLayer(name){S.layer=name;save();document.body.classList.toggle("dia",name==="dia");document.body.classList.toggle("propio",name==="propio");document.querySelectorAll("#segLayer button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===name));updMapNote();if(typeof drawBarrios==="function"&&S.showBarrios)drawBarrios()}
 function updMapNote(){const n=$("#mapnote");if(!tilesOK&&tileErr>=4&&S.layer!=="propio"){n.innerHTML=MAPA?`<b>Sin conexión al mapa en línea:</b> usáis el mapa propio de la app (centro de Edimburgo).`:`<b>Mapa del juego.</b> Para el mapa completo, abrid la <a href="${GH_URL}" target="_blank" rel="noopener">versión de GitHub</a>.`;n.hidden=false;setTimeout(()=>n.hidden=true,9000)}else n.hidden=true}
 
 /* capas: barrios y red de transporte */
 let barrioLayer=null,transitLayer=null;
 function drawBarrios(){if(barrioLayer){map.removeLayer(barrioLayer);barrioLayer=null}if(!S.showBarrios)return;barrioLayer=L.layerGroup();
-  BARRIOS.forEach(b=>{L.polygon(b.poly,{pane:"barrios",color:b.c,weight:2,opacity:.8,fillColor:b.c,fillOpacity:.08,dashArray:"6 4"}).on("click",()=>openBarrio(b.id)).addTo(barrioLayer);
-    const c=L.polygon(b.poly).getBounds().getCenter();L.marker(c,{interactive:false,keyboard:false,pane:"barrios",icon:L.divIcon({className:"",html:`<div class="blbl" style="color:${b.c}">${esc(b.n)}</div>`,iconSize:[0,0]})}).addTo(barrioLayer)});
+  const day=S.layer==="dia";
+  BARRIOS.forEach(b=>{L.polygon(b.poly,{pane:"barrios",color:day?"#1d2b2f":b.c,weight:day?2.5:2,opacity:day?.75:.8,fillColor:b.c,fillOpacity:day?.22:.08,dashArray:"6 4"}).on("click",()=>openBarrio(b.id)).addTo(barrioLayer);
+    const c=L.polygon(b.poly).getBounds().getCenter();L.marker(c,{interactive:false,keyboard:false,pane:"barrios",icon:L.divIcon({className:"",html:`<div class="blbl" style="color:${b.c};--bc:${b.c}">${esc(b.n)}</div>`,iconSize:[0,0]})}).addTo(barrioLayer)});
   barrioLayer.addTo(map)}
 function drawTransit(){if(transitLayer){map.removeLayer(transitLayer);transitLayer=null}if(!S.showTransit)return;transitLayer=L.layerGroup();
   LINES.forEach(l=>{const pts=l.stops.map(s=>[s[1],s[2]]);L.polyline(pts,{pane:"transit",color:"#000",weight:9,opacity:.5,interactive:false}).addTo(transitLayer);L.polyline(pts,{pane:"transit",color:l.c,weight:5,opacity:.95,interactive:false,dashArray:l.mode==="tren"?"10 6":null}).addTo(transitLayer);
@@ -1473,7 +1483,7 @@ function startGps(center){
     else{meMarker.setLatLng(ll);meCircle.setLatLng(ll).setRadius(acc)}
     if(first&&center)map.flyTo(ll,16);$("#bGps").classList.add("on");
     if(S.trailOn&&acc<60){const last=S.trail[S.trail.length-1];if(!last||dist(last,ll)>18){S.trail.push([+ll[0].toFixed(6),+ll[1].toFixed(6),Date.now()]);if(S.trail.length>20000)S.trail.shift();save();drawTrail()}}
-    updateNav();checkArrival();
+    updateNav();checkArrival();headerCtx(first);
   },err=>{gpsDenied=true;watchId=null;$("#bGps").classList.remove("on");toast(err.code===1?"GPS no permitido. Permitid la ubicación (en la versión de GitHub).":"No hay señal GPS. Probad al aire libre.")},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}catch(e){toast("GPS no disponible en esta vista")}
 }
 $("#bGps").onclick=()=>{if(me)map.flyTo(me,17);startGps(true)};
@@ -1728,7 +1738,7 @@ function setTab(t){S.tab=t;save();render();$("#pane").scrollTop=0;if($("#panel")
 document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 $("#grip").onclick=()=>{const p=$("#panel");if(p.classList.contains("max")){p.classList.remove("max");p.classList.add("min")}else if(p.classList.contains("min"))p.classList.remove("min");else p.classList.add("max");setTimeout(()=>map.invalidateSize(),300)};
 function render(){document.querySelectorAll(".tabbar button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===S.tab));
-  ({mision:tMision,explorar:tExplorar,barrios:tBarrios,maleta:tMaleta,logros:tLogros,guia:tGuia}[S.tab]||tMision)($("#pane"));renderXP();wxPill()}
+  ({mision:tMision,explorar:tExplorar,barrios:tBarrios,maleta:tMaleta,logros:tLogros,guia:tGuia}[S.tab]||tMision)($("#pane"));renderXP();wxPill();headerCtx(true)}
 function refreshAll(){render();renderMarkers();updateNav()}
 function itemHtml(p){const from=me||BASE,m=dist(from,p.ll);const st=dayStatus(p,selDate());const closed=st&&st.st==="closed",outside=st&&st.st==="outside";
   return `<button class="item ${S.done[p.id]?"done":""} ${closed?"closed":""}" data-poi="${p.id}"><span class="ic" style="background:${(CATS[p.c]||CATS.historia).c}">${svgIc(p.c,18)}${outside?'<span class="bang">!</span>':""}</span><span class="tx"><b>${esc(p.n)}</b><small>${closed?"Cerrado el "+curDay().lab+" · ":outside?"Cerrado, se ve por fuera · ":""}${esc(p.d)}</small></span><span class="ds">${fmtD(m)}<br>${m>2500?"transp.":walkMin(m)+" min"}</span></button>`}
@@ -1882,7 +1892,7 @@ function tGuia(el){
   h+=`<div class="g-sec"><h3>Dinero y costumbres</h3><ul class="g-list"><li>Libras esterlinas; tarjeta o móvil casi en todas partes. Los billetes escoceses valen, pero gastadlos aquí.</li><li>Propina: un 10–12,5 % en restaurantes si no viene el «service charge». En los pubs se pide y se paga en la barra, sin propina.</li><li>Enchufe tipo G. Reino Unido no está en el roaming de la UE.</li><li>En el pub se invita por rondas (rounds).</li></ul></div>`;
   h+=`<div class="g-sec"><h3>Frases para sobrevivir</h3>${[["Aye","Sí"],["Wee","Pequeño (a wee dram)"],["Ken?","¿Sabes?"],["Braw","Estupendo"],["Dreich","Día gris y húmedo"],["Haar","Niebla del mar"],["Close / Wynd","Callejón de la Old Town"],["Slàinte mhath","¡Salud! («slanch-a-va»)"],["Auld Reekie","«La vieja humeante», el apodo de Edimburgo"],["Messages","La compra"]].map(p=>`<div class="phrase"><b>${p[0]}</b><span>${p[1]}</span></div>`).join("")}</div>`;
   h+=`<div class="g-sec"><h3>Emergencias</h3><ul class="g-list"><li>Emergencias: <b>999</b> o <b>112</b>. Salud no urgente: NHS <b>111</b> (con la TSE).</li><li>Consulado de España: 63 North Castle Street.</li></ul></div>`;
-  h+=`<div class="g-sec"><h3>Esta app</h3><p class="small">Versión completa: <a href="${GH_URL}" target="_blank" rel="noopener">${GH_URL}</a>. El mapa propio usa datos de © OpenStreetMap (ODbL). Precios y horarios orientativos de diciembre de 2026: comprobadlos.</p></div>`;
+  h+=`<div class="g-sec"><h3>Esta app</h3><p class="small">«Misión Auld Reekie» toma su nombre del apodo de Edimburgo, «la vieja humeante», por el humo de carbón de sus chimeneas. Arriba a la izquierda veréis la calle y el barrio donde estáis (con GPS) o la misión del día; tocadlo para abrir el barrio o la misión.</p><p class="small">Versión completa: <a href="${GH_URL}" target="_blank" rel="noopener">${GH_URL}</a>. El mapa propio usa datos de © OpenStreetMap (ODbL). Precios y horarios orientativos de diciembre de 2026: comprobadlos.</p></div>`;
   el.innerHTML=h;
   el.querySelectorAll("[data-run]").forEach(b=>b.onclick=()=>{const r=RUNS.find(x=>x.id===b.dataset.run);if(runLine)map.removeLayer(runLine);runLine=L.polyline(runPts(r),{color:"#86c495",weight:5,opacity:.9}).addTo(map);map.fitBounds(runLine.getBounds(),{padding:[40,40]});$("#runDesc").textContent=r.d;if(innerWidth<900){$("#panel").classList.add("min");setTimeout(()=>map.invalidateSize(),300)}});
   $("#trTog").onclick=()=>{S.showTransit=!S.showTransit;$("#tgTransit").checked=S.showTransit;save();drawTransit();tGuia(el)};
@@ -1890,6 +1900,17 @@ function tGuia(el){
   const chk=async()=>{const r=await offlineStatus();$("#offRes").innerHTML=[["App guardada para usar sin conexión",r.app&&r.sw],["Mapa propio de calles",r.mapa],["Previsión del tiempo guardada",r.wx],["Tipografías guardadas",r.fonts]].map(([t,ok])=>`<div class="okline"><i class="${ok?"y":""}"></i>${t}${ok?"":" · pendiente"}</div>`).join("")+(location.hostname.endsWith("github.io")?"":`<p class="muted">Aquí (dentro de Claude) no se puede instalar: usad la versión de GitHub.</p>`)};
   $("#chkOff").onclick=chk;chk();
 }
+
+/* =====================================================================
+   CABECERA: dónde estáis (GPS) o qué toca hoy
+   ===================================================================== */
+function streetAt(ll){if(!MAPA||!buildGraph())return null;const k=snap(ll);if(k<0)return null;if(dist(ll,[G.lat[k],G.lng[k]])>60)return null;
+  for(let e=G.off[k];e<G.off[k+1];e++){const w=MAPA.w[G.wy[e]];if(w[1]>=0)return MAPA.nm[w[1]]}return null}
+let hdrLast=0;
+function headerCtx(force){if(!force&&Date.now()-hdrLast<8000)return;hdrLast=Date.now();
+  const sub=$("#brandSub"),ttl=$("#brandTitle"),br=$("#brand");
+  if(me){const b=barrioOf(me),st=streetAt(me);sub.textContent="Estáis en"+(b&&st?" · "+b.n:"");ttl.textContent=st||(b?b.n:"Fuera del centro");br.onclick=()=>b?openBarrio(b.id):setTab("explorar")}
+  else{const d=curDay();sub.textContent=`Misión del ${d.lab}`;ttl.textContent=d.t;br.onclick=()=>setTab("mision")}}
 
 /* =====================================================================
    CONEXIÓN
